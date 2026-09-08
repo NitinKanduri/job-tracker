@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Tracker</title>
+<style>
+  :root {
+    --paper:   #E9ECEE;
+    --surface: #FFFFFF;
+    --ink:     #171A1C;
+    --muted:   #667077;
+    --rule:    #D2D8DC;
+    --focus:   #2B5F8A;
+    --danger:  #8B2A20;
+    --pane-w:  340px;
+    --r: 3px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                 "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--ink);
+    background: var(--paper);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input, textarea, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* ---------------------------------------------------------- masthead */
+
+  .masthead {
+    padding: 22px 24px 18px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--surface);
+  }
+
+  .masthead-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  h1 { margin: 0; font-size: 17px; font-weight: 620; letter-spacing: -0.01em; }
+
+  .tally {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    font-size: 13px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .tally span { display: inline-flex; align-items: center; gap: 5px; }
+  .tally b { font-weight: 600; color: var(--ink); }
+  .swatch {
+    width: 7px; height: 7px; border-radius: 50%;
+    display: inline-block; flex: none;
+  }
+
+  .intake { display: flex; gap: 8px; max-width: 780px; }
+
+  .intake input[type=url] {
+    flex: 1; min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    background: var(--paper);
+  }
+  .intake input[type=url]:focus { background: var(--surface); }
+
+  .btn {
+    padding: 10px 16px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    background: var(--surface);
+    cursor: pointer;
+    white-space: nowrap;
+    text-decoration: none;
+    color: var(--ink);
+    display: inline-block;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--muted); }
+  .btn:disabled { opacity: .5; cursor: default; }
+
+  .btn-primary {
+    background: var(--ink); border-color: var(--ink);
+    color: #fff; font-weight: 550;
+  }
+  .btn-primary:hover:not(:disabled) { background: #000; }
+  .btn-danger:hover { border-color: var(--danger); color: var(--danger); }
+
+  .note { margin-top: 10px; font-size: 13.5px; max-width: 780px; }
+  .note.err { color: var(--danger); }
+  .note.ok  { color: #2E6B60; }
+
+  /* ---------------------------------------------------------- layout */
+
+  .split {
+    display: grid;
+    grid-template-columns: var(--pane-w) 1fr;
+    height: calc(100vh - 132px);
+  }
+
+  .worklist {
+    overflow-y: auto;
+    border-right: 1px solid var(--rule);
+    background: var(--surface);
+  }
+
+  .group { border-bottom: 1px solid var(--rule); }
+  .group > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    background: var(--paper);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    list-style: none;
+  }
+  .group > summary::-webkit-details-marker { display: none; }
+  .group > summary .count { margin-left: auto; }
+
+  .row {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 12px 16px 12px 13px;
+    border: 0;
+    border-top: 1px solid var(--rule);
+    border-left: 3px solid transparent;
+    background: none;
+    cursor: pointer;
+  }
+  .row:hover { background: #F4F6F7; }
+  .row[aria-current="true"] { background: #E4EAEE; }
+
+  .row-title {
+    font-weight: 560;
+    letter-spacing: -0.005em;
+    margin-bottom: 2px;
+  }
+  .row-meta {
+    font-size: 13px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ---------------------------------------------------------- reader */
+
+  .reader { overflow-y: auto; padding: 32px 40px 80px; }
+  .reader-inner { max-width: 68ch; }
+
+  .job-title {
+    font-size: 26px; font-weight: 650;
+    letter-spacing: -0.02em; line-height: 1.2;
+    margin: 0 0 6px;
+  }
+  .job-meta { color: var(--muted); margin-bottom: 22px; }
+
+  .stage-label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 7px;
+  }
+
+  .stages { display: flex; flex-wrap: wrap; gap: 0; margin-bottom: 18px; }
+  .stage {
+    padding: 8px 14px;
+    border: 1px solid var(--rule);
+    margin-left: -1px;
+    background: var(--surface);
+    cursor: pointer;
+    font-size: 14px;
+  }
+  .stage:first-child { margin-left: 0; border-radius: var(--r) 0 0 var(--r); }
+  .stage:last-child  { border-radius: 0 var(--r) var(--r) 0; }
+  .stage:hover:not([aria-pressed="true"]) { background: #F0F3F4; }
+  .stage[aria-pressed="true"] {
+    color: #fff; font-weight: 550;
+    position: relative; z-index: 1;
+  }
+
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    padding-bottom: 20px; margin-bottom: 24px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .flag {
+    padding: 10px 12px; margin-bottom: 20px;
+    border-left: 3px solid #A9691A;
+    background: #FBF4E9;
+    font-size: 13.5px;
+  }
+
+  .notes-field {
+    width: 100%; min-height: 68px; resize: vertical;
+    padding: 9px 11px; margin-bottom: 24px;
+    border: 1px solid var(--rule); border-radius: var(--r);
+    background: var(--paper); line-height: 1.5;
+  }
+  .notes-field:focus { background: var(--surface); }
+
+  .body h1, .body h2, .body h3 {
+    font-size: 15px; font-weight: 620; margin: 26px 0 6px;
+  }
+  .body p, .body li { margin: 0 0 10px; }
+  .body ul, .body ol { padding-left: 22px; }
+  .body strong { font-weight: 620; }
+
+  .provenance {
+    margin-top: 40px; padding-top: 14px;
+    border-top: 1px solid var(--rule);
+    font-size: 12.5px; color: var(--muted);
+  }
+  .timeline { list-style: none; margin: 0 0 12px; padding: 0; }
+  .timeline li {
+    display: flex; align-items: center; gap: 8px;
+    padding: 3px 0;
+  }
+  .timeline .when { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  .empty { color: var(--muted); max-width: 46ch; padding-top: 8px; }
+
+  /* ---------------------------------------------------------- dialog */
+
+  dialog {
+    border: 1px solid var(--rule); border-radius: var(--r);
+    padding: 22px; width: min(660px, 92vw); background: var(--surface);
+  }
+  dialog::backdrop { background: rgba(23,26,28,.35); }
+  dialog h2 { margin: 0 0 4px; font-size: 17px; }
+  dialog p  { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
+  dialog input, dialog textarea {
+    width: 100%; padding: 10px 12px; margin-bottom: 10px;
+    border: 1px solid var(--rule); border-radius: var(--r);
+    background: var(--paper);
+  }
+  dialog textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* ---------------------------------------------------------- mobile */
+
+  .back { display: none; margin-bottom: 18px; }
+
+  @media (max-width: 760px) {
+    .split { grid-template-columns: 1fr; height: auto; }
+    .worklist { border-right: 0; border-bottom: 1px solid var(--rule); }
+    .reader { padding: 24px 20px 60px; }
+    .split.reading .worklist { display: none; }
+    .split:not(.reading) .reader { display: none; }
+    .back { display: inline-block; }
+    .intake { flex-wrap: wrap; }
+    .intake input[type=url] { flex: 1 0 100%; }
+    .intake .btn { flex: 1; }
+    .stages { display: grid; grid-template-columns: repeat(2, 1fr); }
+    .stage, .stage:first-child, .stage:last-child {
+      border-radius: var(--r); margin: 0 -1px -1px 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-top">
+    <h1>Job Tracker</h1>
+    <div class="tally" id="tally"></div>
+  </div>
+
+  <div class="intake">
+    <input id="link" type="url" placeholder="Paste a job link" autocomplete="off"
+           spellcheck="false" aria-label="Job link">
+    <button class="btn btn-primary" id="load">Load</button>
+    <button class="btn" id="open-paste">Paste text</button>
+    <button class="btn" id="export">Export</button>
+  </div>
+
+  <div class="note" id="note" hidden></div>
+</header>
+
+<main class="split" id="split">
+  <nav class="worklist" id="worklist" aria-label="Saved jobs"></nav>
+  <section class="reader" id="reader"></section>
+</main>
+
+<dialog id="paste-dialog">
+  <h2>Add a job by hand</h2>
+  <p>For postings behind a login. Copy the whole job page and drop it here &mdash; the fields get pulled out of the text.</p>
+  <input id="paste-url" type="url" placeholder="Link (optional)" autocomplete="off">
+  <textarea id="paste-text" placeholder="Paste the full job description here"></textarea>
+  <div class="dialog-actions">
+    <button class="btn" id="paste-cancel">Cancel</button>
+    <button class="btn btn-primary" id="paste-save">Add job</button>
+  </div>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+let jobs = [];
+let statuses = [];              // pipeline config, served by the API
+let byKey = {};                 // key -> {label, colour, ...}
+let selectedId = null;
+let collapsed = new Set(["rejected"]);   // closed groups; rejected piles up
+let notesTimer = null;
+
+// ------------------------------------------------------------ helpers
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c =>
+    ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+
+function day(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return isNaN(d) ? iso.slice(0, 10)
+    : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+// Minimal markdown -> HTML. Stored descriptions are headings, paragraphs,
+// lists and bold; that's all this needs to handle.
+function mdToHtml(md) {
+  if (!md) return "<p>No description was captured. Use Edit details to add one.</p>";
+  const lines = esc(md).split("\n");
+  let out = "", inList = false;
+  const closeList = () => { if (inList) { out += "</ul>"; inList = false; } };
+  const inline = (t) => t.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+                         .replace(/\*(.+?)\*/g, "<em>$1</em>");
+
+  for (let line of lines) {
+    line = line.trim();
+    if (!line) { closeList(); continue; }
+
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if (h) { closeList(); out += `<h3>${inline(h[2])}</h3>`; continue; }
+
+    const li = line.match(/^[-*+]\s+(.*)$/);
+    if (li) {
+      if (!inList) { out += "<ul>"; inList = true; }
+      out += `<li>${inline(li[1])}</li>`;
+      continue;
+    }
+    closeList();
+    out += `<p>${inline(line)}</p>`;
+  }
+  closeList();
+  return out;
+}
+
+function metaLine(job) {
+  return [job.company, job.location].filter(Boolean).join(" \u00B7 ") || "Details missing";
+}
+
+function dot(key) {
+  const c = (byKey[key] || {}).colour || "#999";
+  return `<span class="swatch" style="background:${c}"></span>`;
+}
+
+// ------------------------------------------------------------ rendering
+
+function renderTally(counts) {
+  $("tally").innerHTML = statuses
+    .filter(s => counts[s.key] > 0)
+    .map(s => `<span>${dot(s.key)}<b>${counts[s.key]}</b> ${esc(s.label)}</span>`)
+    .join("") || `<span>Nothing saved yet</span>`;
+}
+
+function renderWorklist() {
+  if (!jobs.length) {
+    $("worklist").innerHTML =
+      `<p class="empty" style="padding:20px 16px">Nothing saved yet. Paste a job link above to start.</p>`;
+    return;
+  }
+
+  $("worklist").innerHTML = statuses.map(s => {
+    const list = jobs.filter(j => j.status === s.key);
+    if (!list.length) return "";
+    const open = collapsed.has(s.key) ? "" : "open";
+    return `
+      <details class="group" data-key="${s.key}" ${open}>
+        <summary>${dot(s.key)}${esc(s.label)}<span class="count">${list.length}</span></summary>
+        ${list.map(j => `
+          <button class="row" data-id="${j.id}" aria-current="${j.id === selectedId}"
+                  style="border-left-color:${s.colour}">
+            <div class="row-title">${esc(j.title || "Untitled role")}</div>
+            <div class="row-meta">${esc(metaLine(j))}</div>
+          </button>`).join("")}
+      </details>`;
+  }).join("");
+
+  $("worklist").querySelectorAll(".row").forEach(el =>
+    el.onclick = () => select(Number(el.dataset.id)));
+
+  // Remember which groups the client closed, across re-renders.
+  $("worklist").querySelectorAll(".group").forEach(el =>
+    el.ontoggle = () => {
+      el.open ? collapsed.delete(el.dataset.key) : collapsed.add(el.dataset.key);
+    });
+}
+
+function renderReader() {
+  const job = jobs.find(j => j.id === selectedId);
+  const reader = $("reader");
+
+  if (!job) {
+    reader.innerHTML = `<p class="empty">Pick a job from the list to read it.</p>`;
+    return;
+  }
+
+  const thin = !job.title || !job.company || !job.description;
+  const isLink = job.url && !job.url.startsWith("pasted:");
+
+  const stageButtons = statuses.map(s => {
+    const on = s.key === job.status;
+    return `<button class="stage" data-status="${s.key}" aria-pressed="${on}"
+             style="${on ? `background:${s.colour};border-color:${s.colour}` : ""}">
+             ${esc(s.label)}</button>`;
+  }).join("");
+
+  const timeline = (job.history || []).map(e => `
+    <li>${dot(e.status)}${esc((byKey[e.status] || {}).label || e.status)}
+        <span class="when">${esc(day(e.at))}</span></li>`).join("");
+
+  reader.innerHTML = `
+    <div class="reader-inner">
+      <button class="btn back" id="back">Back to list</button>
+
+      <h2 class="job-title">${esc(job.title || "Untitled role")}</h2>
+      <div class="job-meta">${esc(metaLine(job))}${
+        job.employment_type ? " \u00B7 " + esc(job.employment_type) : ""}${
+        job.salary ? " \u00B7 " + esc(job.salary) : ""}</div>
+
+      <div class="stage-label">Stage</div>
+      <div class="stages" id="stages">${stageButtons}</div>
+
+      <div class="toolbar">
+        ${isLink ? `<a class="btn" href="${esc(job.url)}" target="_blank" rel="noopener">Open posting</a>` : ""}
+        <button class="btn" id="edit">Edit details</button>
+        <button class="btn btn-danger" id="remove">Delete</button>
+      </div>
+
+      ${thin ? `<div class="flag">Some fields came back empty from this page. Use Edit details to fill them in.</div>` : ""}
+
+      <div class="stage-label">Notes</div>
+      <textarea class="notes-field" id="notes"
+                placeholder="Recruiter name, referral, interview dates\u2026">${esc(job.notes || "")}</textarea>
+
+      <div class="body">${mdToHtml(job.description)}</div>
+
+      <div class="provenance">
+        ${timeline ? `<ul class="timeline">${timeline}</ul>` : ""}
+        Read via ${esc(job.source || "unknown")} \u00B7 saved ${esc(day(job.created_at))}
+      </div>
+    </div>`;
+
+  $("stages").querySelectorAll(".stage").forEach(el =>
+    el.onclick = () => setStatus(job.id, el.dataset.status));
+
+  $("remove").onclick = () => removeJob(job.id);
+  $("edit").onclick   = () => editJob(job);
+  $("back").onclick   = () => $("split").classList.remove("reading");
+
+  // Autosave notes shortly after typing stops.
+  $("notes").oninput = (e) => {
+    clearTimeout(notesTimer);
+    const value = e.target.value;
+    notesTimer = setTimeout(async () => {
+      await api(`/jobs/${job.id}`, {
+        method: "PATCH", body: JSON.stringify({ notes: value }),
+      });
+      job.notes = value;
+      say("Notes saved.", "ok");
+    }, 700);
+  };
+}
+
+function select(id) {
+  selectedId = id;
+  $("split").classList.add("reading");
+  renderWorklist();
+  loadOne(id);
+}
+
+function say(msg, kind = "") {
+  const n = $("note");
+  n.hidden = !msg;
+  n.textContent = msg;
+  n.className = "note " + kind;
+}
+
+// ------------------------------------------------------------ data
+
+async function api(path, options = {}) {
+  const res = await fetch("/api" + path, {
+    headers: { "Content-Type": "application/json" },
+    ...options,
+  });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+  return data;
+}
+
+async function refresh() {
+  const data = await api("/jobs");
+  jobs = data.jobs;
+  statuses = data.statuses;
+  byKey = Object.fromEntries(statuses.map(s => [s.key, s]));
+  renderTally(data.counts);
+  if (!jobs.some(j => j.id === selectedId)) selectedId = null;
+  renderWorklist();
+  renderReader();
+}
+
+/** Fetch one job with its timeline and splice it into the list. */
+async function loadOne(id) {
+  const full = await api(`/jobs/${id}`);
+  const i = jobs.findIndex(j => j.id === id);
+  if (i >= 0) jobs[i] = full;
+  renderReader();
+}
+
+async function addJob() {
+  const url = $("link").value.trim();
+  if (!url) return;
+
+  $("load").disabled = true;
+  $("load").textContent = "Reading\u2026";
+  say("");
+
+  try {
+    const job = await api("/jobs", { method: "POST", body: JSON.stringify({ url }) });
+    $("link").value = "";
+    await refresh();
+    select(job.id);
+    say(`Added ${job.title || "job"}.`, "ok");
+  } catch (e) {
+    say(e.message, "err");
+  } finally {
+    $("load").disabled = false;
+    $("load").textContent = "Load";
+  }
+}
+
+async function addPasted() {
+  const text = $("paste-text").value.trim();
+  if (text.length < 40) { alert("Paste the job description first."); return; }
+
+  $("paste-save").disabled = true;
+  $("paste-save").textContent = "Reading\u2026";
+  try {
+    const job = await api("/jobs/paste", {
+      method: "POST",
+      body: JSON.stringify({ url: $("paste-url").value.trim(), text }),
+    });
+    $("paste-dialog").close();
+    $("paste-url").value = $("paste-text").value = "";
+    await refresh();
+    select(job.id);
+    say(`Added ${job.title || "job"}.`, "ok");
+  } catch (e) {
+    say(e.message, "err");
+  } finally {
+    $("paste-save").disabled = false;
+    $("paste-save").textContent = "Add job";
+  }
+}
+
+async function setStatus(id, status) {
+  const updated = await api(`/jobs/${id}/status`, {
+    method: "PATCH", body: JSON.stringify({ status }),
+  });
+  const i = jobs.findIndex(j => j.id === id);
+  if (i >= 0) jobs[i] = updated;
+
+  // A moved job may now sit in a collapsed group; open it so it stays visible.
+  collapsed.delete(status);
+
+  const counts = (await api("/jobs")).counts;
+  renderTally(counts);
+  renderWorklist();
+  renderReader();
+  say(`Moved to ${byKey[status].label}.`, "ok");
+}
+
+async function removeJob(id) {
+  if (!confirm("Delete this job?")) return;
+  await api(`/jobs/${id}`, { method: "DELETE" });
+  selectedId = null;
+  $("split").classList.remove("reading");
+  await refresh();
+}
+
+async function editJob(job) {
+  const patch = {};
+  for (const f of ["title", "company", "location"]) {
+    const v = prompt(f[0].toUpperCase() + f.slice(1), job[f] || "");
+    if (v !== null) patch[f] = v;
+  }
+  if (!Object.keys(patch).length) return;
+  await api(`/jobs/${job.id}`, { method: "PATCH", body: JSON.stringify(patch) });
+  await refresh();
+  if (selectedId) await loadOne(selectedId);
+}
+
+// ------------------------------------------------------------ wiring
+
+$("load").onclick = addJob;
+$("link").onkeydown = (e) => { if (e.key === "Enter") addJob(); };
+$("export").onclick = () => location.href = "/api/export.csv";
+$("open-paste").onclick = () => $("paste-dialog").showModal();
+$("paste-cancel").onclick = () => $("paste-dialog").close();
+$("paste-save").onclick = addPasted;
+
+refresh().catch(e => say(e.message, "err"));
+</script>
+</body>
+</html>
